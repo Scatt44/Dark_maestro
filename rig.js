@@ -64,15 +64,16 @@ export class Conductor{
  // desired hand orientation quaternion (world) for forward/palm directions
  handQ(sg,fwd,palm){const A=this.arm[sg];return frameRot(A.fwd,A.palm,fwd,palm)}
  // wrist target for a given contact point and hand orientation
- wristFor(sg,contact,Q){return sub(contact,qrot(Q,this.arm[sg].fing))}
+ tipLocal(sg,curl){const A=this.arm[sg],k=this.sk.t[A.iFg],s0=cross(A.fwd,A.palm);return add(k,qrot(qaxis(s0,curl||0),sub(A.fing,k)))}
+ wristFor(sg,contact,Q,curl){return sub(contact,qrot(Q,this.tipLocal(sg,curl)))}
  // returns shoulder position for current torso pose
  shoulder(sg){return this.sk.wp[this.arm[sg].iU]}
- reachable(sg,contact,fwd,palm,margin=.97){const A=this.arm[sg],Q=this.handQ(sg,fwd,palm),W=this.wristFor(sg,contact,Q);return len(sub(W,this.shoulder(sg)))/((A.a+A.b)*margin)}
+ reachable(sg,contact,fwd,palm,margin=.97){const A=this.arm[sg],Q=this.handQ(sg,fwd,palm),W=this.wristFor(sg,contact,Q,.3);return len(sub(W,this.shoulder(sg)))/((A.a+A.b)*margin)}
  // full arm solve. h={contact,fwd,palm,curl,pole}
  arm_(sg,h){const sk=this.sk,A=this.arm[sg],Qd=this.handQ(sg,h.fwd,h.palm);
   const S=this.shoulder(sg);let Qa=Qd,res;
   for(let it=0;it<3;it++){
-   const Wt=this.wristFor(sg,h.contact,Qa);res=solveIK(S,Wt,A.a,A.b,h.pole);
+   const Wt=this.wristFor(sg,h.contact,Qa,h.curl);res=solveIK(S,Wt,A.a,A.b,h.pole);
    const uD=mul(sub(res.E,S),1/A.a),fD=norm(sub(res.W,res.E));
    // hinge axis from pole so it is stable when the arm is nearly straight
    let nD=norm(cross(res.dir,res.pp));nD=mul(nD,A.sign);

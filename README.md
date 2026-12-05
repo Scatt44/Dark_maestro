@@ -1,13 +1,18 @@
 # Dark_maestro
 
-Dirigentas (3D) valdo muzikos stotį pagal grojamą garsą. Abi rankos spaudo padus, klavišus ir sukioja rankenėles.
+Dirigentas (3D) groja muzikos stotyje pagal tavo failo muziką.
+
+## Kaip veikia
+- **Garso / vaizdo failas:** failas visas išanalizuojamas iš anksto (apie 3–10 s). Būgnų smūgiai (kick / snare / hat) spaudžia padus, boso linija – kairės rankos klavišus (žemos natos), melodija – dešinės rankos klavišus (pagal natos aukštį), lėtos tembro kaitos sukioja rankenėles. Rankos atvyksta iš anksto ir paspaudžia tą akimirką, kai garsas skamba.
+- **YouTube:** naršyklė neduoda prieigos prie YouTube garso, todėl sinchronizuoti neįmanoma – dirigentas tik improvizuoja pagal garsumą.
+- **Kamera:** ~40° iš nugaros. Paliesk ekraną – kamera persijungia kairėn / dešinėn / tiesiai.
 
 ## Failai
-- `index.html` – programa (scena, garsas, šviesos, animacija)
-- `rig.js` – skeleto / IK matematika (be three.js)
-- `stage.js` – kaip ir kur rankos spaudžia, kūno slinkimas ir palinkimas
-- `models/Conductor.glb` – dirigentas su skeletu (22 kaulai: nugara, galva, rankos su riešo sukimu, pirštai)
-- `models/Station.glb` – stotis su kauluotais padais, klavišais ir rankenėlėmis (80 kaulų)
+- `index.html` – scena, garsas, šviesos, animacija
+- `analysis.js` – muzikos analizė (FFT: būgnai, bosas, melodija, rankenėlės)
+- `stage.js` – stoties išdėstymas (61 klavišas, 16 padų), rankų paskirstymas ir grojimas
+- `rig.js` – skeleto / IK matematika
+- `models/Conductor.glb` – dirigentas su skeletu; `models/Station.glb` – stoties korpusas (klavišai, padai ir rankenėlės sukuriami programoje)
 - `sw.js`, `manifest.json`, `icon.svg` – PWA
 
-Reikia interneto pirmą kartą (three.js iš CDN); modeliai (~14 MB) po pirmo atidarymo kešuojami.
+Pirmą kartą reikia interneto (three.js iš CDN); modeliai (~13 MB) po to kešuojami.
