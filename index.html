@@ -6,31 +6,32 @@ input[type=text]{width:min(420px,90%);padding:12px;border-radius:10px;border:1px
 .b{padding:12px 22px;border-radius:10px;border:1px solid #555;background:#181818;color:#fff;font-size:16px;cursor:pointer}
 #ok{background:#ff7a1a;color:#000;border:0;font-weight:700;padding:12px 40px}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:none}
+#load{position:fixed;left:0;right:0;bottom:18px;text-align:center;font-size:13px;color:#999;display:none;pointer-events:none}
 #yt{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}</style></head><body>
 <div id="intro"><h2>Dirigentas</h2><input id="url" type="text" placeholder="YouTube nuoroda"><div>arba</div>
 <label class="b">Garso / vaizdo failas<input id="file" type="file" accept="audio/*,video/*" hidden></label><div id="fn" style="font-size:13px;color:#999"></div><button id="ok" class="b">OK</button></div>
-<canvas id="c"></canvas><div id="yt"></div><video id="m" playsinline style="display:none"></video>
+<canvas id="c"></canvas><div id="load"></div><div id="yt"></div><video id="m" playsinline style="display:none"></video>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById("fn").textContent="3D biblioteka neužsikrovė – pirmą kartą reikia interneto"},5000)</script>
 <script type="module">
 import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {Performer,STAGE} from './stage.js';
 window.__ok=1;
 const $=id=>document.getElementById(id),cv=$('c'),V=(x,y,z)=>new THREE.Vector3(x,y,z);
-let mode,an,data,yt,pending,ba=0,lastB=0,bc=0,E=0,nod=0,hue=0;
-const lv=new Array(32).fill(0),pl=new Array(16).fill(0),kl=new Array(20).fill(0),kn=new Array(12).fill(0);
-const padPos=i=>[-1+((i%4)-1.5)*.2,.05+((i>>2)-1.5)*.2],kw=1.91/20,keyX=k=>-.48+kw*(k+.5);
-const L={x:-1,z:.2,tx:-1,tz:.2,p:0},R={x:.4,z:-.1,tx:.4,tz:-.1,p:0,until:0};
+let mode,an,data,yt,pending,ba=0,lastB=0,bc=0,E=0,hue=0,ready=false,perf=null;
+const lv=new Array(32).fill(0),pl=new Array(16).fill(0),kw=new Array(36).fill(0),kb=new Array(23).fill(0),kn=new Array(4).fill(0),knT=new Array(4).fill(0);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- įvestis / garsas ---------- */
 $('file').onchange=e=>{pending=e.target.files[0];$('fn').textContent=pending?pending.name:'';$('url').value=''};
 $('ok').onclick=()=>{const u=$('url').value.trim();
  if(u){const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(!m)return alert('Neteisinga YouTube nuoroda');startYT(m[1])}
  else if(pending)startFile(pending);else return;
- $('intro').style.display='none';cv.style.display='block';resize();requestAnimationFrame(frame)};
+ $('intro').style.display='none';cv.style.display='block';$('load').style.display='block';$('load').textContent='Kraunami modeliai…';resize();requestAnimationFrame(frame)};
 function startFile(f){mode='file';const v=$('m');v.src=URL.createObjectURL(f);const ac=new(window.AudioContext||webkitAudioContext)(),s=ac.createMediaElementSource(v),g=ac.createGain();
  an=ac.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.6;data=new Uint8Array(an.frequencyBinCount);
  s.connect(g);g.connect(an);an.connect(ac.destination);ac.resume();g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(1,ac.currentTime+8);v.play()}
@@ -38,69 +39,66 @@ function startYT(id){mode='yt';const go=()=>{yt=new YT.Player('yt',{videoId:id,p
  if(window.YT&&YT.Player)go();else{window.onYouTubeIframeAPIReady=go;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)}}
 /* ---------- scena ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);scene.fog=new THREE.FogExp2(0x000000,.11);
-const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.18;
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);scene.fog=new THREE.FogExp2(0x000000,.09);
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.3;
 const cam=new THREE.PerspectiveCamera(50,1,.1,60);
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:4}));
-composer.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(2,2),.6,.6,.9);composer.addPass(bloom);composer.addPass(new OutputPass());
-function resize(){const w=innerWidth,h=innerHeight,a=w/h;renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);
- cam.aspect=a;cam.fov=a>=1.5?50:Math.min(85,2*Math.atan(Math.tan(.5236)/a)*180/Math.PI);cam.position.set(0,3.1,2.4+Math.max(0,1.5-a)*1.2);cam.lookAt(0,.95,-.3);cam.updateProjectionMatrix()}
+composer.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(2,2),.5,.6,.9);composer.addPass(bloom);composer.addPass(new OutputPass());
+let camA=1;
+function resize(){const w=innerWidth,h=innerHeight,a=w/h;camA=a;renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);
+ cam.aspect=a;cam.fov=a>=1.5?46:Math.min(80,2*Math.atan(Math.tan(.4)/a)*180/Math.PI);cam.updateProjectionMatrix()}
 addEventListener('resize',resize);
 /* šviesos */
-scene.add(new THREE.HemisphereLight(0x8890b0,0x050506,.25));
-const key=new THREE.SpotLight(0xfff0dd,70,0,.55,.7,2);key.position.set(0,4.6,1.6);key.target.position.set(0,1,-.4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;key.shadow.normalBias=.02;scene.add(key,key.target);
-const rim=new THREE.PointLight(0x4a64ff,28,0,2);rim.position.set(0,2.3,-2.4);scene.add(rim);
-/* tekstūros */
-function tex(w,h,fn,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<w*h;i++){const v=fn(i%w,(i/w)|0);im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);return t}
-const cl=Array.from({length:256},()=>Math.random()*70),brushed=tex(256,256,(x)=>150+cl[x]+Math.random()*30,4);
+scene.add(new THREE.HemisphereLight(0x8890b0,0x050506,.35));
+const key=new THREE.SpotLight(0xfff0dd,95,0,.6,.7,2);key.position.set(.8,4.4,-2.2);key.target.position.set(0,1.2,.3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;key.shadow.normalBias=.02;scene.add(key,key.target);
+const rim=new THREE.PointLight(0x4a64ff,30,0,2);rim.position.set(-1.8,2.6,2.2);scene.add(rim);
+const rim2=new THREE.PointLight(0xff5a30,10,0,2);rim2.position.set(2,2.2,1.8);scene.add(rim2);
+/* grindys, podiumas, stovas */
 const M=(c,r,m,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
-const skinM=M(0xd8a285,.55,0),box=(w,h,d,mat)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-const cyl=(a,b,h,mat,s=24)=>new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,s),mat);
-/* grindys */
-const floor=new THREE.Mesh(new THREE.CircleGeometry(14,64),M(0x08080a,.3,.5));floor.rotation.x=-Math.PI/2;floor.userData.ns=1;scene.add(floor);
-const pod=cyl(.8,.85,.12,M(0x111114,.4,.4),64);pod.position.set(0,.06,.45);scene.add(pod);
-/* pultas */
-const desk=new THREE.Group();desk.position.set(0,1,-.6);desk.rotation.x=.25;scene.add(desk);
-const base=box(2.9,.85,1.3,M(0x0a0a0c,.6,.3));base.position.set(0,.4,-.7);scene.add(base);
-const dtop=box(3.1,.1,1.6,M(0x1b1c20,.55,.75,{roughnessMap:brushed,bumpMap:brushed,bumpScale:.4}));dtop.position.y=-.05;desk.add(dtop);
-const zoneM=M(0x0f1013,.6,.2);
-for(const[x0,x1,z0,z1]of[[-1.45,-.55,-.7,.7],[-.5,.15,-.7,.05],[.2,1.45,-.7,.05],[-.5,1.45,.1,.7]]){const z=box(x1-x0,.012,z1-z0,zoneM);z.position.set((x0+x1)/2,.006,(z0+z1)/2);desk.add(z)}
-function label(txt,x,z){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='600 34px system-ui';g.fillStyle='#8a8d99';g.fillText(txt.split('').join(' '),8,44);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
- const m=new THREE.Mesh(new THREE.PlaneGeometry(.5,.125),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false}));m.rotation.x=-Math.PI/2;m.position.set(x+.25,.013,z);m.userData.ns=1;desk.add(m)}
-label('DRUMS',-1.42,-.64);label('MIXER',-.47,-.64);label('SYNTH',.23,-.64);
-const pads=[],caps=[],knobs=[],keysW=[],leds=[],Y=V(0,1,0);
-for(let i=0;i<16;i++){const[x,z]=padPos(i),m=M(0x1d1e22,.35,.1);m.emissive.setHSL(i*22/360,.9,.55);m.emissiveIntensity=0;const p=box(.17,.04,.17,m);p.position.set(x,.032,z);desk.add(p);pads.push(p)}
-const slotM=M(0x030304,.8,0),capM=M(0x9a9ca3,.35,.85);
-for(let i=0;i<8;i++){const x=-.45+i*.0757,s=box(.012,.004,.5,slotM);s.position.set(x,.014,-.32);desk.add(s);const c=box(.05,.03,.035,capM),st=box(.05,.004,.006,M(0xffffff,.4,0));st.position.y=.016;c.add(st);c.position.set(x,.027,-.1);desk.add(c);caps.push(c)}
-const knobM=M(0x1b1c20,.35,.5),knobTop=M(0x7b7d85,.3,.9),ind=M(0xff9a3c,.4,0,{emissive:0xff9a3c,emissiveIntensity:1.6});
-for(let i=0;i<12;i++){const c=i%4,r=(i/4)|0,k=cyl(.058,.068,.05,knobM,32),t=cyl(.05,.05,.004,knobTop,32),n=box(.008,.006,.045,ind);t.position.y=.026;n.position.set(0,.03,-.022);const pv=new THREE.Group();pv.add(k,t,n);pv.position.set(.35+c*.3,.037,-.55+r*.22);desk.add(pv);knobs.push(pv)}
-for(let k=0;k<20;k++){const m=M(0xdcdcd5,.3,0);m.emissive.setHex(0xff9a60);m.emissiveIntensity=0;const w=box(kw-.004,.03,.46,m);w.position.set(keyX(k),.027,.4);desk.add(w);keysW.push(w)}
-const blackM=M(0x0a0a0b,.3,.2);for(let i=0;i<19;i++)if([0,1,3,4,5].includes(i%7)){const b=box(.055,.05,.3,blackM);b.position.set(-.48+kw*(i+1),.037,.32);desk.add(b)}
-for(let i=0;i<32;i++){const m=M(0x111111,.4,0);m.emissive.setHSL(.33,.9,.5);m.emissiveIntensity=.1;const l=box(.07,.02,.025,m);l.position.set(-1.45+2.9*i/31,.022,-.745);desk.add(l);leds.push(l)}
-const drumL=new THREE.PointLight(0xff3366,0,2.5,2),synL=new THREE.PointLight(0xff9a3c,0,2.5,2);drumL.position.set(-1,.35,.05);synL.position.set(.8,.4,-.3);desk.add(drumL,synL);
-/* dirigentas */
-const fig=new THREE.Group();fig.position.set(0,.12,.45);scene.add(fig);
-const jM=new THREE.MeshPhysicalMaterial({color:0x16161a,roughness:.6,metalness:0,sheen:1,sheenColor:new THREE.Color(0x3a3a48),sheenRoughness:.5}),whiteM=M(0xeeeeee,.5,0),hairM=M(0x0b0b0c,.8,0);
-const torso=cyl(.28,.22,1,jM,32);torso.scale.set(1.2,1,.62);torso.position.y=.85;fig.add(torso);
-for(const s of[-1,1]){const l=cyl(.12,.1,.5,M(0x0b0b0d,.7,0));l.position.set(s*.12,.25,0);fig.add(l);const sh=new THREE.Mesh(new THREE.SphereGeometry(.11,20,16),jM);sh.position.set(s*.34,1.28,0);fig.add(sh)}
-const neck=cyl(.07,.08,.14,skinM,16);neck.position.y=1.42;fig.add(neck);const collar=cyl(.1,.13,.05,whiteM,24);collar.position.y=1.36;fig.add(collar);
-const head=new THREE.Group();head.position.y=1.6;fig.add(head);
-const sk=new THREE.Mesh(new THREE.SphereGeometry(.15,32,24),skinM);sk.scale.set(1,1.1,1);const hair=new THREE.Mesh(new THREE.SphereGeometry(.158,32,24),hairM);hair.scale.set(1,1.08,1.02);hair.position.z=.012;head.add(sk,hair);
-for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),skinM);e.scale.z=.5;e.position.set(s*.152,-.01,.0);head.add(e)}
-function mkHand(side){const g=new THREE.Group(),f=[];const palm=box(.1,.03,.1,skinM);palm.position.z=-.05;g.add(palm);
- [[-.036,1],[-.012,1.15],[.012,1.08],[.036,.85]].forEach(([x,k])=>{const p1=new THREE.Group(),p2=new THREE.Group();p1.position.set(x,0,-.1);p2.position.z=-.045*k;
-  const a=new THREE.Mesh(new THREE.CapsuleGeometry(.0125,.045*k,4,8),skinM),b=new THREE.Mesh(new THREE.CapsuleGeometry(.0115,.035*k,4,8),skinM);a.rotation.x=b.rotation.x=Math.PI/2;a.position.z=-.0225*k;b.position.z=-.02*k;p1.add(a,p2);p2.add(b);g.add(p1);f.push([p1,p2])});
- const t=new THREE.Group();t.position.set(-side*.055,0,-.02);t.rotation.y=side*.6;const tm=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.05,4,8),skinM);tm.rotation.x=Math.PI/2;tm.position.z=-.03;t.add(tm);g.add(t);
- scene.add(g);return{g,f}}
-const sleeveG=new THREE.CylinderGeometry(.065,.085,1,20),foreG=new THREE.CylinderGeometry(.045,.07,1,20),cuffG=new THREE.CylinderGeometry(.052,.052,1,20),elbG=new THREE.SphereGeometry(.07,16,12);
-const arms=[-1,1].map(side=>{const a=new THREE.Mesh(sleeveG,jM),b=new THREE.Mesh(foreG,jM),c=new THREE.Mesh(cuffG,whiteM),e=new THREE.Mesh(elbG,jM);scene.add(a,b,c,e);return{side,a,b,c,e,hand:mkHand(side),H:side<0?L:R}});
-scene.traverse(o=>{if(o.isMesh&&!o.userData.ns){o.castShadow=true;o.receiveShadow=true}});floor.receiveShadow=true;
-const limb=(m,A,B)=>{const d=B.clone().sub(A);m.position.copy(A).addScaledVector(d,.5);m.scale.y=d.length()||.001;m.quaternion.setFromUnitVectors(Y,d.normalize())};
-function ik(S,T,a,b,pole){const v=T.clone().sub(S);let d=v.length();const n=v.divideScalar(d||1);d=Math.max(Math.abs(a-b)+.001,Math.min(d,a+b-.001));
- const x=(a*a-b*b+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-x*x)),pp=pole.clone().sub(n.clone().multiplyScalar(pole.dot(n))).normalize();
- return[S.clone().addScaledVector(n,x).addScaledVector(pp,h),S.clone().addScaledVector(n,d)]}
+const floor=new THREE.Mesh(new THREE.CircleGeometry(14,64),M(0x08080a,.3,.5));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const pod=new THREE.Mesh(new THREE.CylinderGeometry(.95,1,STAGE.pod,64),M(0x111114,.4,.4));pod.position.set(0,STAGE.pod/2,STAGE.zc);pod.receiveShadow=true;pod.castShadow=true;scene.add(pod);
+const stand=new THREE.Group();scene.add(stand);
+const sm=M(0x0c0c0f,.5,.6);const col=new THREE.Mesh(new THREE.BoxGeometry(.18,STAGE.Ys-STAGE.pod,.16),sm);col.position.set(0,(STAGE.Ys+STAGE.pod)/2,0);
+const foot=new THREE.Mesh(new THREE.BoxGeometry(.7,.03,.45),sm);foot.position.set(0,STAGE.pod+.015,0);
+const shelf=new THREE.Mesh(new THREE.BoxGeometry(.95,.025,.2),sm);shelf.position.set(0,STAGE.Ys-.014,0);
+stand.add(col,foot,shelf);stand.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+const stationG=new THREE.Group(),condG=new THREE.Group();stationG.position.set(0,STAGE.Ys,0);condG.position.set(0,STAGE.pod,STAGE.zc);scene.add(stationG,condG);
+/* ---------- modelių įkėlimas ---------- */
+const loader=new GLTFLoader();
+const load=u=>new Promise((res,rej)=>loader.load(u,res,e=>{if(e.total)$('load').textContent='Kraunami modeliai… '+Math.round(e.loaded/e.total*100)+'%'},rej));
+let bones={},sBones={},sRest={},st=null,padGlow=[],screenCtx=null,screenTex=null,drumL=null,synL=null;
+Promise.all([load('models/Conductor.glb'),load('models/Station.glb')]).then(([gc,gs])=>{
+ // dirigentas
+ let cm=null;gc.scene.traverse(o=>{if(o.isSkinnedMesh)cm=o});
+ cm.frustumCulled=false;cm.castShadow=cm.receiveShadow=true;cm.material.roughness=1;cm.material.envMapIntensity=.8;
+ const cb=cm.skeleton.bones;cb.forEach(b=>bones[b.name]=b);
+ const defs=cb.map(b=>({name:b.name,parent:cb.indexOf(b.parent),t:b.position.toArray()}));
+ const cex=gc.scene.getObjectByName('Scene_root').userData.conductor;
+ condG.add(gc.scene);
+ // stotis
+ let sm_=null;gs.scene.traverse(o=>{if(o.isSkinnedMesh)sm_=o});sm_.frustumCulled=false;sm_.castShadow=sm_.receiveShadow=true;sm_.material.envMapIntensity=.7;
+ sm_.skeleton.bones.forEach(b=>{sBones[b.name]=b;sRest[b.name]=b.position.clone()});
+ st=gs.scene.getObjectByName('Scene_root').userData.station;stationG.add(gs.scene);
+ perf=new Performer(defs,cex,st);
+ // šviečiantys padų dangteliai
+ const pg=new THREE.PlaneGeometry(.0245,.0245);pg.rotateX(-Math.PI/2);
+ st.pads.forEach((p,i)=>{const m=new THREE.MeshBasicMaterial({color:new THREE.Color().setHSL(i*22/360,.9,.55),transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const q=new THREE.Mesh(pg,m);q.position.set(p[0],st.padTop+.0012,p[1]);stationG.add(q);padGlow.push(q)});
+ // ekrano spektras
+ const [x0,x1,z0,z1]=st.screen,c=document.createElement('canvas');c.width=256;c.height=128;screenCtx=c.getContext('2d');screenTex=new THREE.CanvasTexture(c);screenTex.colorSpace=THREE.SRGBColorSpace;
+ const sc=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:screenTex,transparent:true,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+ sc.position.set((x0+x1)/2,st.padTop+.0016,(z0+z1)/2);stationG.add(sc);
+ drumL=new THREE.PointLight(0xff3366,0,2.2,2);drumL.position.set(-.22,.18,-.08);stationG.add(drumL);
+ synL=new THREE.PointLight(0xff9a3c,0,2.2,2);synL.position.set(.2,.2,.05);stationG.add(synL);
+ ready=true;$('load').style.display='none';
+}).catch(e=>{console.error(e);$('load').textContent='Nepavyko užkrauti modelių: '+e.message});
 /* ---------- logika ---------- */
+const padCol=i=>i%4,leftHalf=x=>x<0;
+function act(sg,kind,i,t){perf.trigger(sg,kind,i,t);
+ if(kind=='pad'){pl[i]=1;hue=i*22/360}else if(kind=='wkey')kw[i]=1;else if(kind=='bkey')kb[i]=1;else if(kind=='knob')knT[i]+=.9*(Math.random()<.5?-1:1)}
+function pickKey(){return Math.random()<.7?['wkey',Math.random()*36|0]:['bkey',Math.random()*23|0]}
+function keyHand(kind,i){const x=(kind=='wkey'?st.whiteKeys[i]:st.blackKeys[i])[0];let sg=leftHalf(x)?'L':'R';if(Math.abs(x)<.14&&Math.random()<.4)sg=sg=='L'?'R':'L';return sg}
 function update(t,dt){let b=0,m=0,h=0,beat=false;
  if(mode=='file'){an.getByteFrequencyData(data);const a=(x,y)=>{let s=0;for(let i=x;i<y;i++)s+=data[i];return s/(y-x)/255};
   b=a(1,6);m=a(8,40);h=a(40,160);for(let i=0;i<32;i++)lv[i]+=(Math.min(1,a(1+i*4,5+i*4)*1.3)-lv[i])*.4;
@@ -109,27 +107,39 @@ function update(t,dt){let b=0,m=0,h=0,beat=false;
   b=vol*(.4+.5*Math.max(0,1-(t-lastB)*4));m=vol*(.5+.3*Math.sin(t*1.3));h=vol*(.4+.3*Math.sin(t*2.7));
   for(let i=0;i<32;i++)lv[i]=vol*(.5+.4*Math.sin(t*3+i*.7)*Math.sin(t*1.1+i))}
  E+=((b+m)/1.2-E)*(1-Math.exp(-dt*3));
- if(beat){lastB=t;bc++;nod=1;const p=Math.random()<.55?8+(Math.random()*8|0):Math.random()*16|0;
-  [L.tx,L.tz]=padPos(p);L.p=1;pl[p]=1;hue=p*22/360;
-  if(bc%2==0){const k=Math.random()*20|0;R.tx=keyX(k);R.tz=.55;R.p=1;kl[k]=1;R.until=t+.6}}
- if(t>R.until){R.tx=-.3+1.6*(.5+.5*Math.sin(t*.5+m*2));R.tz=-.25+.12*Math.sin(t*.37)}
- if(E<.02&&t-lastB>2){L.tx=-1;L.tz=.2;R.tx=.4;R.tz=-.1}
- const d6=Math.exp(-dt*6.3),k3=1-Math.exp(-dt*3);
- for(const H of[L,R]){const k=1-Math.exp(-dt*(H.p>.3?22:9));H.x+=(H.tx-H.x)*k;H.z+=(H.tz-H.z)*k;H.p*=Math.exp(-dt*8)}
- nod*=d6;for(let i=0;i<16;i++)pl[i]*=d6;for(let i=0;i<20;i++)kl[i]*=d6;for(let i=0;i<12;i++)kn[i]+=(Math.sin(t*.3+i)*1.6+h*3-kn[i])*k3}
-function anim(t){const g=Math.min(1,E*3),ax=(L.x+R.x)/2;
- fig.position.x=Math.sin(t*.7)*.05*g+Math.sin(t*.4)*.012;fig.position.y=.12-nod*.02*g;fig.rotation.y=-ax*.07*g;
- head.rotation.set(nod*.1*g,-ax*.08*g,Math.sin(t*.5)*.05*g);fig.updateMatrixWorld(true);
- pads.forEach((p,i)=>{p.position.y=.032-.012*pl[i];p.material.emissiveIntensity=pl[i]*2.5});
- caps.forEach((c,i)=>c.position.z=-.07-.5*lv[i*4]);
- leds.forEach((l,i)=>{const v=lv[i];l.material.emissive.setHSL((1-v)*.33,.9,.5);l.material.emissiveIntensity=.1+v*2.4});
- keysW.forEach((k,i)=>{k.position.y=.027-.008*kl[i];k.material.emissiveIntensity=kl[i]*.7});
- knobs.forEach((k,i)=>k.rotation.y=(i%3)-1.1+kn[i]*.6);
- drumL.color.setHSL(hue,.9,.55);drumL.intensity=.04+.8*Math.max(...pl);synL.intensity=.05+E*.5;
- for(const A of arms){const H=A.H,lift=.05+.13*(1-H.p),T=desk.localToWorld(V(H.x,lift,H.z)),Wr=desk.localToWorld(V(H.x,lift+.1,H.z+.17)),S=fig.localToWorld(V(A.side*.34,1.28,0));
-  const[El,Wc]=ik(S,Wr,.84,.9,V(A.side,-.9,.5)),fd=Wc.clone().sub(El).normalize();
-  limb(A.a,S,El);limb(A.b,El,Wc);limb(A.c,Wc.clone().addScaledVector(fd,-.05),Wc);A.e.position.copy(El);
-  const hg=A.hand.g;hg.position.copy(Wc);hg.lookAt(Wc.clone().multiplyScalar(2).sub(T));
-  A.hand.f.forEach(([p1,p2])=>{p1.rotation.x=-(.15+.5*H.p);p2.rotation.x=-(.2+.6*H.p)})}}
-let last=0;function frame(ms){const t=ms/1000,dt=Math.min(.05,t-(last||t));last=t;update(t,dt);anim(t);composer.render();requestAnimationFrame(frame)}
+ if(beat){lastB=t;bc++;perf.nod=1;
+  // abi rankos daro viską: padus, klavišus, rankenėles
+  const first=Math.random()<.5?'L':'R',other=first=='L'?'R':'L';
+  const doPad=sg=>{let p=Math.random()<.55?8+(Math.random()*8|0):Math.random()*16|0;if(sg=='R')p=p-padCol(p)+3;act(sg,'pad',p,t)};
+  const doKey=sg=>{let k=pickKey(),tries=0;while(tries++<6&&keyHand(k[0],k[1])!==sg&&!(Math.random()<.2))k=pickKey();act(sg,k[0],k[1],t)};
+  if(Math.random()<.55)doPad(first);else doKey(first);
+  if(bc%2==0&&perf.H[other].kind=='hover'){if(bc%8==0)act(other,'knob',Math.random()*4|0,t);else if(Math.random()<.4)doPad(other);else doKey(other)}}
+ // laisvos rankos sklando virš klavišų
+ if(perf.H.R.kind=='hover')perf.hover('R',-.05+.42*Math.sin(t*.5+m*2),.07+.03*Math.sin(t*.37));
+ if(perf.H.L.kind=='hover')perf.hover('L',-.25+.12*Math.sin(t*.43+1),.0+.05*Math.sin(t*.31));
+ if(E<.02&&t-lastB>2){perf.hover('R',.15,.06);perf.hover('L',-.2,-.02)}
+ const d6=Math.exp(-dt*6.3),dk=Math.exp(-dt*7),k3=1-Math.exp(-dt*3);
+ for(let i=0;i<16;i++)pl[i]*=Math.exp(-dt*5);for(let i=0;i<36;i++)kw[i]*=dk;for(let i=0;i<23;i++)kb[i]*=dk;
+ for(let i=0;i<4;i++)kn[i]+=(knT[i]+Math.sin(t*.3+i)*.4+h*1.5-kn[i])*k3;
+ perf.step(dt,t,E)}
+const tmpQ=new THREE.Quaternion();
+function anim(t){const g=Math.min(1,E*3),sk=perf.c.sk;
+ condG.position.set(perf.bx,STAGE.pod,STAGE.zc);
+ condG.position.y=STAGE.pod;
+ sk.names.forEach((n,i)=>{const b=bones[n];if(b){const q=sk.q[i];b.quaternion.set(q[0],q[1],q[2],q[3])}});
+ // stoties kaulai: padai (nuspaudžiami), klavišai (sukasi apie užpakalinį kraštą), rankenėlės
+ for(let i=0;i<16;i++){const b=sBones['pad'+String(i).padStart(2,'0')];b.position.y=sRest['pad'+String(i).padStart(2,'0')].y-.006*Math.min(1,pl[i]*1.3);
+  const gl=padGlow[i];gl.material.opacity=.1+pl[i]*.85;gl.position.y=st.padTop+.0012-.006*Math.min(1,pl[i]*1.3)}
+ for(let i=0;i<36;i++)sBones['keyW'+String(i).padStart(2,'0')].rotation.x=.05*Math.min(1,kw[i]*1.3);
+ for(let i=0;i<23;i++)sBones['keyB'+String(i).padStart(2,'0')].rotation.x=.04*Math.min(1,kb[i]*1.3);
+ for(let i=0;i<4;i++)sBones['knob'+i].rotation.y=kn[i];
+ drumL.color.setHSL(hue,.9,.55);drumL.intensity=.03+.5*Math.max(...pl);synL.intensity=.04+E*.35;
+ // spektras ekrane
+ const c=screenCtx,W=256,H=128;c.clearRect(0,0,W,H);c.fillStyle='rgba(8,0,24,.55)';c.fillRect(0,0,W,H);
+ for(let i=0;i<32;i++){const v=lv[i],bh=Math.max(2,v*H*.9);c.fillStyle=`hsl(${(1-v)*120+190*0},90%,55%)`;c.fillRect(i*8+1,H-bh,6,bh)}
+ screenTex.needsUpdate=true;
+ // kamera: 3/4 iš priekio, šiek tiek plaukioja
+ const d=4.0+Math.max(0,1.5-camA)*2.2,sw=Math.sin(t*.15)*.35;
+ cam.position.set(1.1+sw,2.15,-d*.78);cam.lookAt(0,1.2+Math.max(0,1.5-camA)*.1,STAGE.zc*.7)}
+let last=0;function frame(ms){const t=ms/1000,dt=Math.min(.05,t-(last||t));last=t;if(ready){update(t,dt);anim(t)}else{cam.position.set(1.1,2.15,-3.1);cam.lookAt(0,1.2,.25)}composer.render();requestAnimationFrame(frame)}
 </script></body></html>
